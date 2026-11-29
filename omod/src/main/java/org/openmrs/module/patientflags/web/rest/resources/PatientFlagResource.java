@@ -58,7 +58,7 @@ public class PatientFlagResource extends DataDelegatingCrudResource<PatientFlag>
 
 	@Override
 	public DelegatingResourceDescription getCreatableProperties() throws ResourceDoesNotSupportOperationException {
-		DelegatingResourceDescription cp = super.getCreatableProperties();
+		DelegatingResourceDescription cp = new DelegatingResourceDescription();
 		cp.addProperty("patient");
 		cp.addProperty("flag");
 		cp.addProperty("message");

@@ -43,6 +43,13 @@ public class PatientFlagsConstants {
 		return Collections.unmodifiableMap(newMap);
 	}
 	
+	/* Global properties */
+	/**
+	 * Whether a patient flag that a user turned off (voided) stays off when the patient's flags are
+	 * generated again while the flag still matches. Default false: the flag comes back.
+	 */
+	public static final String GP_KEEP_TURNED_OFF_FLAGS_OFF = "patientflags.keepTurnedOffFlagsOff";
+	
 	/* Other Constants */
 	public static final String DEFAULT_PATIENT_LINK = "/patientDashboard.form?";
 }

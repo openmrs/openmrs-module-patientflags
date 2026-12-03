@@ -579,6 +579,25 @@ public interface FlagService extends OpenmrsService {
 	@Transactional(readOnly = true)
 	public List<PatientFlag> getPatientFlags(Patient patient);
 	
+	/**
+	 * Gets the voided PatientFlags for the specified Flag, that is the patient flags that were turned
+	 * off.
+	 * 
+	 * @param flag the flag
+	 * @return the list of voided PatientFlags for the Flag
+	 */
+	@Transactional(readOnly = true)
+	@Authorized( { PatientFlagsConstants.PRIV_VIEW_PATIENT_FLAGS })
+	public List<PatientFlag> getVoidedPatientFlags(Flag flag);
+	
+	/**
+	 * Completely removes a PatientFlag from the database
+	 * 
+	 * @param patientFlag the patient flag to remove
+	 */
+	@Authorized(PatientFlagsConstants.PRIV_MANAGE_PATIENT_FLAGS)
+	public void purgePatientFlag(PatientFlag patientFlag);
+	
 	@Transactional(readOnly = true)
 	public List<PatientFlag> getPatientFlags(Patient patient, Set<Role> roles, String displayPointName);
 }

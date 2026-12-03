@@ -336,7 +336,8 @@ public interface FlagDAO {
 	void deletePatientFlagsForFlag(Flag flag) throws DAOException;
 
 	/**
-	 * Delete all patient flags.
+	 * Delete all patient flags that were not turned off (voided), so re-evaluation can tell which ones the
+	 * patients turned off.
 	 *
 	 * @throws DAOException the dao exception
 	 */

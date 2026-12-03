@@ -49,8 +49,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 
@@ -71,8 +70,6 @@ public class FlagServiceImpl extends BaseOpenmrsService implements FlagService {
 	
 	/* Data access object for Flags */
 	private FlagDAO dao;
-	
-	private ExecutorService executor;
 	
 	private boolean isInitialized = false; // a hack to overcome the fact that calling "onStartup" has yet to implemented in OpenMRS core
 	
@@ -670,11 +667,11 @@ public class FlagServiceImpl extends BaseOpenmrsService implements FlagService {
 
 	@Override
 	public Future<?> evaluateAllFlags() {
-		if (executor == null) {
-			executor = Executors.newSingleThreadExecutor();
-		}
 		dao.deleteAllPatientFlags();
-		return executor.submit(PatientFlagTask.evaluateAllFlags());
+		// this already runs the evaluator in a daemon thread: running it again would race its generators for the
+		// same voided rows (FLAG-80)
+		PatientFlagTask.evaluateAllFlags();
+		return CompletableFuture.completedFuture(null);
 	}
 	
 	/**

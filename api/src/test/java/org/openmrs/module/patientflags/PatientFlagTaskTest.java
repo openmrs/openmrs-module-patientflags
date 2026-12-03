@@ -182,6 +182,34 @@ public class PatientFlagTaskTest extends BaseModuleContextSensitiveTest {
         assertOnlyPatientFlag(patient, 2, true);
     }
 
+    // "Evaluate all flags" deletes the patient flags, then generates every flag again
+
+    @Test
+    public void evaluateAllFlags_shouldDeleteActivePatientFlagsButKeepTurnedOffOnes() {
+        Patient patient = Context.getService(PatientService.class).getPatient(2);
+        Patient otherPatient = Context.getService(PatientService.class).getPatient(1);
+
+        Context.getService(FlagService.class).evaluateAllFlags();
+
+        assertOnlyPatientFlag(patient, 1, true);
+        assertNoPatientFlag(otherPatient, 1);
+    }
+
+    @Test
+    public void evaluateAllFlags_shouldKeepATurnedOffFlagOffWhenConfigured() {
+        keepTurnedOffFlagsOff();
+        Patient patient = Context.getService(PatientService.class).getPatient(2);
+        FlagService flagService = Context.getService(FlagService.class);
+
+        flagService.evaluateAllFlags();
+        // the evaluator generates each flag in a daemon thread, outside this test's transaction: do it here instead
+        for (Flag flag : flagService.getAllFlags()) {
+            runSynchronously(task -> task.generatePatientFlags(flag));
+        }
+
+        assertOnlyPatientFlag(patient, 1, true);
+    }
+
     @Test
     public void generatePatientFlags_shouldStillGenerateFlagsThatWereNotVoided() {
         // patient 1 matches FOOD FLAG (flag 2) and has never turned it off

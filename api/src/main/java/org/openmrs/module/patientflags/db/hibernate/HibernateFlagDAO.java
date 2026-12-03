@@ -480,13 +480,14 @@ public class HibernateFlagDAO implements FlagDAO {
 
 
 	/**
-	 * Delete all patient flags.
+	 * Delete all patient flags that were not turned off (voided).
 	 *
 	 * @throws DAOException the dao exception
 	 */
 	@Override
 	public void deleteAllPatientFlags() throws DAOException {
 		Criteria criteria = sessionFactory.getCurrentSession().createCriteria(PatientFlag.class);
+		criteria.add(Restrictions.eq("voided", false));
 		List<PatientFlag> flags = criteria.list();
 
 		flags.forEach(patientFlag -> {

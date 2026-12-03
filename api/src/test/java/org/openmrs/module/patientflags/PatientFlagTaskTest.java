@@ -148,6 +148,40 @@ public class PatientFlagTaskTest extends BaseModuleContextSensitiveTest {
         assertNoPatientFlag(patient, 2);
     }
 
+    // disabled and retired flags are not evaluated, so a turned-off patient flag of one is left alone
+
+    @Test
+    public void generatePatientFlags_shouldKeepATurnedOffPatientFlagOfADisabledFlag() {
+        keepTurnedOffFlagsOff();
+        Patient patient = Context.getService(PatientService.class).getPatient(2);
+        FlagService flagService = Context.getService(FlagService.class);
+        Flag flag = flagService.getFlag(1);
+        flag.setEnabled(false);
+        flagService.saveFlag(flag);
+
+        runSynchronously(task -> task.generatePatientFlags(patient));
+
+        assertOnlyPatientFlag(patient, 1, true);
+    }
+
+    @Test
+    public void generatePatientFlags_shouldKeepATurnedOffPatientFlagOfARetiredFlag() {
+        keepTurnedOffFlagsOff();
+        Patient patient = Context.getService(PatientService.class).getPatient(2);
+        turnOff(patient, 2);
+        FlagService flagService = Context.getService(FlagService.class);
+        Flag flag = flagService.getFlag(2);
+        flag.setRetired(true);
+        flag.setRetiredBy(Context.getAuthenticatedUser());
+        flag.setDateRetired(new java.util.Date());
+        flag.setRetireReason("test");
+        flagService.saveFlag(flag);
+
+        runSynchronously(task -> task.generatePatientFlags(patient));
+
+        assertOnlyPatientFlag(patient, 2, true);
+    }
+
     @Test
     public void generatePatientFlags_shouldStillGenerateFlagsThatWereNotVoided() {
         // patient 1 matches FOOD FLAG (flag 2) and has never turned it off

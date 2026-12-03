@@ -294,6 +294,23 @@ public interface FlagDAO {
 	List<PatientFlag> getPatientFlags(Patient patient) throws DAOException;
 	
 	/**
+	 * Gets the voided PatientFlags for a flag, that is the patient flags that were turned off
+	 * 
+	 * @param flag the flag
+	 * @return a list of the voided Patient Flags for the flag
+	 * @throws DAOException
+	 */
+	List<PatientFlag> getVoidedPatientFlags(Flag flag) throws DAOException;
+	
+	/**
+	 * Completely removes a PatientFlag from the database
+	 * 
+	 * @param patientFlag the patient flag to remove
+	 * @throws DAOException
+	 */
+	void purgePatientFlag(PatientFlag patientFlag) throws DAOException;
+	
+	/**
 	 * Deletes all non voided flags for a given patient
 	 * 
 	 * @param patient the patient whose non voided flags to delete

@@ -703,6 +703,16 @@ public class FlagServiceImpl extends BaseOpenmrsService implements FlagService {
 	public List<PatientFlag> getPatientFlags(Patient patient) {
 		return dao.getPatientFlags(patient);
 	}
+	
+	@Override
+	public List<PatientFlag> getVoidedPatientFlags(Flag flag) {
+		return dao.getVoidedPatientFlags(flag);
+	}
+	
+	@Override
+	public void purgePatientFlag(PatientFlag patientFlag) {
+		dao.purgePatientFlag(patientFlag);
+	}
 
 	@Override
 	public List<PatientFlag> getPatientFlags(Patient patient, Set<Role> roles, String displayPointName) {

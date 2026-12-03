@@ -457,6 +457,26 @@ public class HibernateFlagDAO implements FlagDAO {
 		criteria.add(Restrictions.eq("patient", patient));
 		return criteria.list();
 	}
+	
+	/**
+	 * @see org.openmrs.module.patientflags.db.FlagDAO#getVoidedPatientFlags(Flag)
+	 */
+	@SuppressWarnings("unchecked")
+	@Override
+	public List<PatientFlag> getVoidedPatientFlags(Flag flag) throws DAOException {
+		Criteria criteria = sessionFactory.getCurrentSession().createCriteria(PatientFlag.class);
+		criteria.add(Restrictions.eq("flag", flag));
+		criteria.add(Restrictions.eq("voided", true));
+		return criteria.list();
+	}
+	
+	/**
+	 * @see org.openmrs.module.patientflags.db.FlagDAO#purgePatientFlag(PatientFlag)
+	 */
+	@Override
+	public void purgePatientFlag(PatientFlag patientFlag) throws DAOException {
+		sessionFactory.getCurrentSession().delete(patientFlag);
+	}
 
 
 	/**

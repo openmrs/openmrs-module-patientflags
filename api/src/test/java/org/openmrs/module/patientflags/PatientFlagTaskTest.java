@@ -2,6 +2,7 @@ package org.openmrs.module.patientflags;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.openmrs.GlobalProperty;
 import org.openmrs.Patient;
 import org.openmrs.api.PatientService;
 import org.openmrs.api.context.Context;
@@ -16,6 +17,8 @@ import java.lang.reflect.Method;
 import java.util.List;
 
 import static junit.framework.TestCase.assertFalse;
+import static junit.framework.TestCase.assertTrue;
+import static org.junit.Assert.assertEquals;
 
 public class PatientFlagTaskTest extends BaseModuleContextSensitiveTest {
 
@@ -72,5 +75,93 @@ public class PatientFlagTaskTest extends BaseModuleContextSensitiveTest {
         patientFlagTask.run();
         List<PatientFlag> patientFlags = Context.getService(FlagService.class).getPatientFlags(patient);
         assertFalse(patientFlags.isEmpty());
+    }
+
+    // patient 2 still matches DRUG FLAG (flag 1), but has turned that patient flag off (voided)
+
+    @Test
+    public void generatePatientFlags_shouldBringBackATurnedOffFlagWithoutADuplicateByDefault() {
+        Patient patient = Context.getService(PatientService.class).getPatient(2);
+
+        runSynchronously(task -> task.generatePatientFlags(patient));
+
+        assertOnlyPatientFlag(patient, 1, false);
+    }
+
+    @Test
+    public void generatePatientFlags_shouldKeepATurnedOffFlagOffWhenConfigured() {
+        keepTurnedOffFlagsOff();
+        Patient patient = Context.getService(PatientService.class).getPatient(2);
+
+        runSynchronously(task -> task.generatePatientFlags(patient));
+
+        assertOnlyPatientFlag(patient, 1, true);
+    }
+
+    @Test
+    public void generatePatientFlagsForFlag_shouldBringBackATurnedOffFlagWithoutADuplicateByDefault() {
+        Patient patient = Context.getService(PatientService.class).getPatient(2);
+        Flag flag = Context.getService(FlagService.class).getFlag(1);
+
+        runSynchronously(task -> task.generatePatientFlags(flag));
+
+        assertOnlyPatientFlag(patient, 1, false);
+    }
+
+    @Test
+    public void generatePatientFlagsForFlag_shouldKeepATurnedOffFlagOffWhenConfigured() {
+        keepTurnedOffFlagsOff();
+        Patient patient = Context.getService(PatientService.class).getPatient(2);
+        Flag flag = Context.getService(FlagService.class).getFlag(1);
+
+        runSynchronously(task -> task.generatePatientFlags(flag));
+
+        assertOnlyPatientFlag(patient, 1, true);
+        // patient 1 no longer matches DRUG FLAG: its stale active row is removed, so regeneration ran
+        Patient otherPatient = Context.getService(PatientService.class).getPatient(1);
+        assertFalse(hasActivePatientFlag(otherPatient, 1));
+    }
+
+    @Test
+    public void generatePatientFlags_shouldStillGenerateFlagsThatWereNotVoided() {
+        // patient 1 matches FOOD FLAG (flag 2) and has never turned it off
+        Patient patient = Context.getService(PatientService.class).getPatient(1);
+
+        runSynchronously(task -> task.generatePatientFlags(patient));
+
+        assertTrue(hasActivePatientFlag(patient, 2));
+    }
+
+    /**
+     * Without a daemon token the task only records what to generate, so run() can be called on the
+     * test thread, inside the test transaction.
+     */
+    private void runSynchronously(java.util.function.Consumer<PatientFlagTask> setUp) {
+        PatientFlagTask.setDaemonToken(null);
+        // saveFlag reloads the service's flag cache from this transaction; background threads started by
+        // other tests can otherwise leave it loaded from a database without the test data
+        FlagService flagService = Context.getService(FlagService.class);
+        flagService.saveFlag(flagService.getFlag(1));
+        PatientFlagTask task = new PatientFlagTask();
+        setUp.accept(task);
+        task.run();
+    }
+
+    private boolean hasActivePatientFlag(Patient patient, int flagId) {
+        return Context.getService(FlagService.class).getPatientFlags(patient).stream()
+                .anyMatch(pf -> !pf.getVoided() && pf.getFlag().getFlagId().equals(flagId));
+    }
+
+    private void keepTurnedOffFlagsOff() {
+        Context.getAdministrationService().saveGlobalProperty(
+                new GlobalProperty(PatientFlagsConstants.GP_KEEP_TURNED_OFF_FLAGS_OFF, "true"));
+    }
+
+    private void assertOnlyPatientFlag(Patient patient, int flagId, boolean voided) {
+        List<PatientFlag> patientFlags = Context.getService(FlagService.class).getPatientFlags(patient).stream()
+                .filter(pf -> pf.getFlag().getFlagId().equals(flagId))
+                .collect(java.util.stream.Collectors.toList());
+        assertEquals(1, patientFlags.size());
+        assertEquals(voided, patientFlags.get(0).getVoided());
     }
 }

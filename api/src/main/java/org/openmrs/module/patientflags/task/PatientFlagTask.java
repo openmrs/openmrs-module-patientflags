@@ -15,6 +15,7 @@ package org.openmrs.module.patientflags.task;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -25,6 +26,7 @@ import org.openmrs.api.context.Daemon;
 import org.openmrs.module.DaemonToken;
 import org.openmrs.module.patientflags.Flag;
 import org.openmrs.module.patientflags.PatientFlag;
+import org.openmrs.module.patientflags.PatientFlagsConstants;
 import org.openmrs.module.patientflags.api.FlagService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -103,7 +105,16 @@ public class PatientFlagTask implements Runnable {
 				.map(CohortMembership::getPatientId)
 				.collect(Collectors.toSet());
 
+		// patient flags that users turned off (voided), by patient
+		Map<Integer, List<PatientFlag>> turnedOff = service.getVoidedPatientFlags(flag)
+				.stream()
+				.collect(Collectors.groupingBy(patientFlag -> patientFlag.getPatient().getPatientId()));
+		boolean keepTurnedOffFlagsOff = keepTurnedOffFlagsOff();
+
 		for (Integer patientId : members) {
+			if (!handleTurnedOff(turnedOff.get(patientId), keepTurnedOffFlagsOff, service)) {
+				continue;
+			}
 
 			@SuppressWarnings("unchecked")
 			List<String> flgs = (List<String>)context.get(patientId);
@@ -123,7 +134,18 @@ public class PatientFlagTask implements Runnable {
 		
 		HashMap<Object, Object> context = new HashMap<Object, Object>();
 		List<Flag> flags = service.generateFlagsForPatient(patient, context);
+
+		// patient flags that users turned off (voided), by flag
+		Map<Integer, List<PatientFlag>> turnedOff = service.getPatientFlags(patient)
+				.stream()
+				.filter(PatientFlag::getVoided)
+				.collect(Collectors.groupingBy(patientFlag -> patientFlag.getFlag().getFlagId()));
+		boolean keepTurnedOffFlagsOff = keepTurnedOffFlagsOff();
+
 		for (Flag flag : flags) {
+			if (!handleTurnedOff(turnedOff.get(flag.getFlagId()), keepTurnedOffFlagsOff, service)) {
+				continue;
+			}
 
 			@SuppressWarnings("unchecked")
 			List<String> flgs = (List<String>)context.get(patient.getPatientId());
@@ -136,6 +158,29 @@ public class PatientFlagTask implements Runnable {
 				service.savePatientFlag(new PatientFlag(patient, flag, flag.evalMessage(patient.getPatientId())));
 			}
 		}
+	}
+	
+	/**
+	 * Handles the patient flags a user turned off for a patient and flag that still match.
+	 * 
+	 * @return true if the patient flag should be generated again
+	 */
+	private static boolean handleTurnedOff(List<PatientFlag> turnedOff, boolean keepTurnedOffFlagsOff,
+			FlagService service) {
+		if (turnedOff == null || turnedOff.isEmpty()) {
+			return true;
+		}
+		if (keepTurnedOffFlagsOff) {
+			return false;
+		}
+		// the flag comes back: remove the turned-off rows so the patient doesn't have it both off and on
+		turnedOff.forEach(service::purgePatientFlag);
+		return true;
+	}
+	
+	private static boolean keepTurnedOffFlagsOff() {
+		return Boolean.parseBoolean(Context.getAdministrationService()
+				.getGlobalProperty(PatientFlagsConstants.GP_KEEP_TURNED_OFF_FLAGS_OFF, "false").trim());
 	}
 	
 	//The only reason why we have this class is to be able to run in

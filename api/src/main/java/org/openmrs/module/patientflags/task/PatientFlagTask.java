@@ -111,6 +111,13 @@ public class PatientFlagTask implements Runnable {
 				.collect(Collectors.groupingBy(patientFlag -> patientFlag.getPatient().getPatientId()));
 		boolean keepTurnedOffFlagsOff = keepTurnedOffFlagsOff();
 
+		// the flag no longer matches these patients: forget that they turned it off, so it shows if it matches again
+		turnedOff.forEach((patientId, patientFlags) -> {
+			if (!members.contains(patientId)) {
+				patientFlags.forEach(service::purgePatientFlag);
+			}
+		});
+
 		for (Integer patientId : members) {
 			if (!handleTurnedOff(turnedOff.get(patientId), keepTurnedOffFlagsOff, service)) {
 				continue;
@@ -141,6 +148,16 @@ public class PatientFlagTask implements Runnable {
 				.filter(PatientFlag::getVoided)
 				.collect(Collectors.groupingBy(patientFlag -> patientFlag.getFlag().getFlagId()));
 		boolean keepTurnedOffFlagsOff = keepTurnedOffFlagsOff();
+
+		// enabled flags that no longer match the patient: forget that the patient's flag was turned off, so it
+		// shows if it matches again (disabled and retired flags are not evaluated, so they are left alone)
+		Set<Integer> matched = flags.stream().map(Flag::getFlagId).collect(Collectors.toSet());
+		turnedOff.forEach((flagId, patientFlags) -> {
+			Flag flag = patientFlags.get(0).getFlag();
+			if (!matched.contains(flagId) && flag.getEnabled() && !flag.getRetired()) {
+				patientFlags.forEach(service::purgePatientFlag);
+			}
+		});
 
 		for (Flag flag : flags) {
 			if (!handleTurnedOff(turnedOff.get(flag.getFlagId()), keepTurnedOffFlagsOff, service)) {

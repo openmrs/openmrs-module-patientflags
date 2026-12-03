@@ -122,6 +122,32 @@ public class PatientFlagTaskTest extends BaseModuleContextSensitiveTest {
         assertFalse(hasActivePatientFlag(otherPatient, 1));
     }
 
+    // patient 2 does not match FOOD FLAG (flag 2)
+
+    @Test
+    public void generatePatientFlags_shouldForgetATurnedOffFlagThatNoLongerMatches() {
+        keepTurnedOffFlagsOff();
+        Patient patient = Context.getService(PatientService.class).getPatient(2);
+        turnOff(patient, 2);
+
+        runSynchronously(task -> task.generatePatientFlags(patient));
+
+        assertNoPatientFlag(patient, 2);
+        assertOnlyPatientFlag(patient, 1, true);
+    }
+
+    @Test
+    public void generatePatientFlagsForFlag_shouldForgetATurnedOffFlagThatNoLongerMatches() {
+        keepTurnedOffFlagsOff();
+        Patient patient = Context.getService(PatientService.class).getPatient(2);
+        turnOff(patient, 2);
+        Flag flag = Context.getService(FlagService.class).getFlag(2);
+
+        runSynchronously(task -> task.generatePatientFlags(flag));
+
+        assertNoPatientFlag(patient, 2);
+    }
+
     @Test
     public void generatePatientFlags_shouldStillGenerateFlagsThatWereNotVoided() {
         // patient 1 matches FOOD FLAG (flag 2) and has never turned it off
@@ -155,6 +181,21 @@ public class PatientFlagTaskTest extends BaseModuleContextSensitiveTest {
     private void keepTurnedOffFlagsOff() {
         Context.getAdministrationService().saveGlobalProperty(
                 new GlobalProperty(PatientFlagsConstants.GP_KEEP_TURNED_OFF_FLAGS_OFF, "true"));
+    }
+
+    private void turnOff(Patient patient, int flagId) {
+        FlagService flagService = Context.getService(FlagService.class);
+        PatientFlag patientFlag = new PatientFlag(patient, flagService.getFlag(flagId), "Test");
+        patientFlag.setVoided(true);
+        patientFlag.setVoidedBy(Context.getAuthenticatedUser());
+        patientFlag.setDateVoided(new java.util.Date());
+        patientFlag.setVoidReason("turned off");
+        flagService.savePatientFlag(patientFlag);
+    }
+
+    private void assertNoPatientFlag(Patient patient, int flagId) {
+        assertFalse(Context.getService(FlagService.class).getPatientFlags(patient).stream()
+                .anyMatch(pf -> pf.getFlag().getFlagId().equals(flagId)));
     }
 
     private void assertOnlyPatientFlag(Patient patient, int flagId, boolean voided) {

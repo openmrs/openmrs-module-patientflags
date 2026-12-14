@@ -95,6 +95,13 @@
 	</extension> -->
 
 	
+	<!-- Global Properties -->
+	<globalProperty>
+		<property>patientflags.keepTurnedOffFlagsOff</property>
+		<defaultValue>false</defaultValue>
+		<description>true/false: whether a patient flag that a user turned off stays off when the patient's flags are evaluated again and the flag still matches. If false, the flag comes back.</description>
+	</globalProperty>
+	
 	<!-- Required Privileges -->
 	<privilege>
 		<name>Manage Flags</name>

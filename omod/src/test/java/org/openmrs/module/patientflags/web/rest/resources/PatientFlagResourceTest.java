@@ -5,13 +5,20 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.util.List;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.openmrs.Person;
+import org.openmrs.PersonName;
+import org.openmrs.User;
+import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.context.Context;
+import org.openmrs.api.context.ContextAuthenticationException;
 import org.openmrs.module.patientflags.PatientFlag;
+import org.openmrs.module.patientflags.PatientFlagsConstants;
 import org.openmrs.module.patientflags.api.FlagService;
 import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.RequestContext;
@@ -161,6 +168,107 @@ public class PatientFlagResourceTest extends BaseModuleWebContextSensitiveTest {
 		resource.purge(ACTIVE_PATIENT_FLAG_UUID, context);
 	}
 
+	@Test
+	public void update_shouldRequireManagePatientFlagsToChangeTheMessage() {
+		becomeUserWhoCanOnlyViewPatientFlags();
+		
+		assertNotAllowed(() -> resource.update(ACTIVE_PATIENT_FLAG_UUID, new SimpleObject().add("message", "New message"),
+		    context));
+		
+		authenticateAsAdmin();
+		assertEquals("Test", flagService.getPatientFlagByUuid(ACTIVE_PATIENT_FLAG_UUID).getMessage());
+	}
+	
+	@Test
+	public void update_shouldRequireManagePatientFlagsToTurnOnAPatientFlag() {
+		becomeUserWhoCanOnlyViewPatientFlags();
+		
+		assertNotAllowed(() -> resource.update(TURNED_OFF_PATIENT_FLAG_UUID, new SimpleObject().add("voided", false),
+		    context));
+		
+		authenticateAsAdmin();
+		assertTrue(flagService.getPatientFlagByUuid(TURNED_OFF_PATIENT_FLAG_UUID).getVoided());
+	}
+	
+	@Test
+	public void update_shouldRequireManagePatientFlagsToTurnOffAPatientFlag() {
+		becomeUserWhoCanOnlyViewPatientFlags();
+		
+		assertNotAllowed(() -> resource.update(ACTIVE_PATIENT_FLAG_UUID, new SimpleObject().add("voided", true), context));
+		
+		authenticateAsAdmin();
+		assertFalse(flagService.getPatientFlagByUuid(ACTIVE_PATIENT_FLAG_UUID).getVoided());
+	}
+	
+	@Test
+	public void delete_shouldRequireManagePatientFlags() {
+		becomeUserWhoCanOnlyViewPatientFlags();
+		
+		assertNotAllowed(() -> resource.delete(ACTIVE_PATIENT_FLAG_UUID, "turned off", context));
+		
+		authenticateAsAdmin();
+		assertFalse(flagService.getPatientFlagByUuid(ACTIVE_PATIENT_FLAG_UUID).getVoided());
+	}
+	
+	@Test
+	public void create_shouldRequireManagePatientFlags() {
+		becomeUserWhoCanOnlyViewPatientFlags();
+		Context.addProxyPrivilege("Get Patients");
+		Context.addProxyPrivilege(PatientFlagsConstants.PRIV_VIEW_FLAGS);
+		SimpleObject properties = new SimpleObject().add("patient", PATIENT_2_UUID).add("flag", FOOD_FLAG_UUID)
+		        .add("message", "Food allergy");
+		
+		assertNotAllowed(() -> resource.create(properties, context));
+	}
+	
+	@Test
+	public void update_shouldAllowAUserWhoCanManagePatientFlags() {
+		becomeUserWhoCanOnlyViewPatientFlags();
+		Context.addProxyPrivilege(PatientFlagsConstants.PRIV_MANAGE_PATIENT_FLAGS);
+		
+		resource.update(TURNED_OFF_PATIENT_FLAG_UUID, new SimpleObject().add("voided", false), context);
+		
+		authenticateAsAdmin();
+		assertFalse(flagService.getPatientFlagByUuid(TURNED_OFF_PATIENT_FLAG_UUID).getVoided());
+	}
+	
+	/**
+	 * Becomes a new user with no roles, who is then given only the View Patient Flags privilege
+	 */
+	private void becomeUserWhoCanOnlyViewPatientFlags() {
+		Person person = new Person();
+		person.setGender("F");
+		person.addName(new PersonName("View", null, "Only"));
+		User user = new User(person);
+		user.setUsername("viewonly");
+		Context.getUserService().createUser(user, "Viewonly123");
+		
+		Context.becomeUser(user.getSystemId());
+		Context.addProxyPrivilege(PatientFlagsConstants.PRIV_VIEW_PATIENT_FLAGS);
+	}
+	
+	private void authenticateAsAdmin() {
+		Context.removeProxyPrivilege(PatientFlagsConstants.PRIV_VIEW_PATIENT_FLAGS);
+		Context.removeProxyPrivilege(PatientFlagsConstants.PRIV_MANAGE_PATIENT_FLAGS);
+		Context.removeProxyPrivilege("Get Patients");
+		Context.removeProxyPrivilege(PatientFlagsConstants.PRIV_VIEW_FLAGS);
+		Context.logout();
+		authenticate();
+	}
+	
+	/**
+	 * Core throws ContextAuthenticationException or APIAuthenticationException, depending on its version
+	 */
+	private static void assertNotAllowed(Runnable request) {
+		try {
+			request.run();
+			fail("expected the request to be refused for lack of a privilege");
+		}
+		catch (APIAuthenticationException | ContextAuthenticationException expected) {
+			// refused
+		}
+	}
+	
 	private static MockHttpServletRequest withParameter(String name, String value) {
 		MockHttpServletRequest request = new MockHttpServletRequest();
 		request.addParameter(name, value);

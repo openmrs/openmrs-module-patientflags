@@ -9,8 +9,10 @@ import org.apache.commons.lang3.StringUtils;
 import org.openmrs.Patient;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.patientflags.PatientFlag;
+import org.openmrs.module.patientflags.PatientFlagsConstants;
 import org.openmrs.module.patientflags.api.FlagService;
 import org.openmrs.module.patientflags.web.PatientFlagsRestController;
+import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.annotation.PropertyGetter;
@@ -117,6 +119,26 @@ public class PatientFlagResource extends DataDelegatingCrudResource<PatientFlag>
 		} 
 		
 		return new EmptySearchResult();
+	}
+
+	/**
+	 * FlagService.savePatientFlag has no privilege check, and a POST can set voided directly instead of going
+	 * through voidPatientFlag or unvoidPatientFlag, which require Manage Patient Flags. Check it before the
+	 * request changes the patient flag, so a refused change is not left on it in the Hibernate session.
+	 */
+	@Override
+	public Object create(SimpleObject propertiesToCreate, RequestContext context) throws ResponseException {
+		Context.requirePrivilege(PatientFlagsConstants.PRIV_MANAGE_PATIENT_FLAGS);
+		return super.create(propertiesToCreate, context);
+	}
+	
+	/**
+	 * @see #create(SimpleObject, RequestContext)
+	 */
+	@Override
+	public Object update(String uuid, SimpleObject propertiesToUpdate, RequestContext context) throws ResponseException {
+		Context.requirePrivilege(PatientFlagsConstants.PRIV_MANAGE_PATIENT_FLAGS);
+		return super.update(uuid, propertiesToUpdate, context);
 	}
 
 	@Override
